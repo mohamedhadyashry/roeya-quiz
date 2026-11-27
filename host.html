@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROEYA Quiz Host</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+body.stage{background:var(--navy);color:#fff}
+.hbar{display:flex;align-items:center;gap:14px;padding:12px max(3vw,16px);border-bottom:1px solid var(--line);background:#fff}
+body.stage .hbar{background:#0f1d47;border-color:#1d2d5c}
+.hbar .sp{flex:1}
+.hbar .who{font-size:14px;color:var(--muted)}
+body.stage .hbar .who{color:#a9b6d6}
+.hbar .btn{min-height:40px;padding:8px 14px;font-size:15px}
+.page{max-width:1100px;margin:0 auto;padding:24px max(3vw,16px) 48px}
+.tabs{display:flex;gap:8px;margin:0 0 18px;border-bottom:2px solid var(--line)}
+.tabs button{border:0;background:none;font:inherit;font-weight:800;font-size:17px;padding:10px 14px;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;cursor:pointer}
+.tabs button.on{color:var(--navy);border-color:var(--blue)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.field{margin:0 0 14px}
+select.input{font-size:16px}
+.chk{display:flex;align-items:center;gap:10px;font-weight:700;margin:6px 0 16px}
+.chk input{width:20px;height:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--muted);font-weight:800}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.mini{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.mini .bar{width:44px;height:8px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+/* stage */
+.stagewrap{max-width:1400px;margin:0 auto;padding:clamp(16px,3vw,40px)}
+.lobby{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:900px){.lobby{grid-template-columns:minmax(0,1fr)}}
+.qrbox{background:#fff;border-radius:20px;padding:18px;display:inline-block}
+.qrbox img,.qrbox canvas{display:block;width:min(340px,70vw)!important;height:auto!important}
+.joinurl{font-size:clamp(16px,1.6vw,22px);color:#cfe1f6;word-break:break-all;margin:14px 0 4px}
+.codebig{font-size:clamp(44px,6vw,84px);font-weight:800;letter-spacing:.06em;line-height:1;color:#fff}
+.stage h1{color:#fff;font-size:clamp(30px,3.6vw,52px)}
+.stage .muted{color:#a9b6d6}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 22px}
+.chip{background:#1d2d5c;color:#fff;border-radius:99px;padding:8px 16px;font-weight:700;font-size:18px}
+.count{font-size:22px;font-weight:800}
+.qtop{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-bottom:12px}
+.qmeta{font-size:20px;font-weight:800;color:#9fc4ea}
+.qbig{font-size:clamp(28px,3.4vw,50px);font-weight:800;line-height:1.18;margin:8px 0 26px;text-wrap:balance}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:700px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.tile{position:relative;display:flex;align-items:center;gap:16px;min-height:110px;padding:18px 22px;border-radius:18px;font-size:clamp(20px,2vw,28px);font-weight:800;color:#fff;overflow:hidden}
+.tile .k{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:14px;background:rgba(255,255,255,.22);font-size:28px}
+.tile.o2 .k{background:rgba(0,0,0,.12)}
+.tile .t{flex:1;position:relative;z-index:1}
+.tile .n{position:relative;z-index:1;font-size:clamp(22px,2.2vw,32px);font-variant-numeric:tabular-nums}
+.tile .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.18);width:0;transition:width .4s ease}
+.tile.dim{opacity:.32}
+.tile.win{outline:5px solid #fff;outline-offset:-5px}
+.timer{position:relative;width:110px;height:110px;flex:none}
+.timer svg{width:100%;height:100%;transform:rotate(-90deg)}
+.timer .s{position:absolute;inset:0;display:grid;place-items:center;font-size:38px;font-weight:800;font-variant-numeric:tabular-nums}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:22px}
+.answered{font-size:24px;font-weight:800}
+.explain{background:#13265a;border-radius:16px;padding:18px 22px;font-size:clamp(18px,1.7vw,24px);margin-top:20px}
+.explain b{color:#9fe3b5}
+.lb{display:grid;gap:12px;max-width:900px}
+.lbrow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:16px;background:#13265a;border-radius:16px;padding:14px 20px;font-size:clamp(20px,2vw,28px);font-weight:800}
+.lbrow .r{font-size:28px;color:#9fc4ea}
+.lbrow .pts{font-variant-numeric:tabular-nums}
+.lbrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:16px;margin:10px 0 30px;flex-wrap:wrap}
+.pod{width:min(240px,28vw);text-align:center}
+.pod .blk{border-radius:16px 16px 0 0;background:#1d3a7a;display:grid;place-items:center;font-size:44px;font-weight:800;color:#fff}
+.pod .nm{font-size:clamp(18px,1.8vw,26px);font-weight:800;margin:8px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .pt{color:#a9b6d6;font-weight:700}
+.stage table th{color:#a9b6d6}
+.stage table td,.stage table th{border-color:#22356a}
+.stage .btn.ghost{color:#fff;border-color:#3a4f86}
+.kbd{font-size:13px;color:#a9b6d6}
+</style>
+</head>
+<body>
+<header class="hbar">
+  <img class="logo" src="logo.png" alt="ROEYA Training Center">
+  <strong id="hTitle">Quiz host</strong>
+  <span class="sp"></span>
+  <span class="who" id="who"></span>
+  <button class="btn ghost" id="fsBtn" type="button" hidden>Full screen</button>
+  <button class="btn ghost" id="homeBtn" type="button" hidden>Home</button>
+  <button class="btn ghost" id="outBtn" type="button" hidden>Sign out</button>
+</header>
+
+<div class="page">
+  <section id="h-load" data-screen class="card center"><div class="spin"></div><p class="muted">Loading…</p></section>
+  <section id="h-setup" data-screen hidden class="card"><h2>Setup not finished</h2><p class="muted">Add the Firebase settings to config.js, then reload this page.</p></section>
+
+  <section id="h-signin" data-screen hidden class="card" style="max-width:520px">
+    <h1>Quiz host</h1>
+    <p class="muted">Sign in with your Google account to run quizzes and see results.</p>
+    <button class="btn wide" id="signinBtn" type="button">Sign in with Google</button>
+    <p class="err" id="signinErr"></p>
+  </section>
+
+  <section id="h-claim" data-screen hidden class="card" style="max-width:560px">
+    <h1>First-time setup</h1>
+    <p>Make this Google account the only admin of the quiz app. Only the admin can run quizzes and see the answers and personality results.</p>
+    <button class="btn wide" id="claimBtn" type="button">Make me the admin</button>
+    <p class="err" id="claimErr"></p>
+  </section>
+
+  <section id="h-notadmin" data-screen hidden class="card" style="max-width:560px">
+    <h2>Not the admin account</h2>
+    <p class="muted">This Google account cannot run quizzes. Sign out and use the admin account.</p>
+  </section>
+
+  <section id="h-unlock" data-screen hidden class="card" style="max-width:560px">
+    <h1>Unlock the questions</h1>
+    <p class="muted">The question bank is locked so trainees cannot see the answers. Enter the unlock phrase.</p>
+    <form id="unlockForm" novalidate>
+      <label for="pass">Unlock phrase</label>
+      <input class="input" id="pass" type="password" autocomplete="off">
+      <label class="chk"><input type="checkbox" id="remember" checked> Remember on this device</label>
+      <button class="btn wide" type="submit" id="unlockBtn">Unlock</button>
+      <p class="err" id="unlockErr"></p>
+    </form>
+  </section>
+
+  <section id="h-home" data-screen hidden>
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="t-quiz" role="tab" type="button">Quiz</button>
+      <button data-tab="t-b5" role="tab" type="button">Personality results</button>
+    </div>
+
+    <div id="t-quiz" class="grid2">
+      <div class="card">
+        <h2>Start a live quiz</h2>
+        <p class="muted" id="bankInfo"></p>
+        <div class="field"><label for="qTitle">Title on screen</label><input class="input" id="qTitle" maxlength="60"></div>
+        <div class="field"><label for="qTime">Time per question</label>
+          <select class="input" id="qTime">
+            <option value="0">Set times (20–30 seconds)</option>
+            <option value="15">15 seconds</option>
+            <option value="20">20 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="45">45 seconds</option>
+          </select></div>
+        <label class="chk"><input type="checkbox" id="qShuffle"> Shuffle question order</label>
+        <button class="btn wide" id="createBtn" type="button">Start new quiz</button>
+        <p class="err" id="createErr"></p>
+      </div>
+      <div class="card">
+        <h2>Past quizzes</h2>
+        <div id="pastList"></div>
+        <form class="row" id="openForm" novalidate style="margin-top:14px">
+          <input class="input" id="openCode" placeholder="Quiz code" maxlength="8" style="flex:1;min-width:140px">
+          <button class="btn ghost" type="submit">Open</button>
+        </form>
+        <p class="err" id="openErr"></p>
+      </div>
+    </div>
+
+    <div id="t-b5" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Personality results <span class="muted small" id="b5Count"></span></h2>
+          <div class="row"><button class="btn ghost" id="b5Reload" type="button">Refresh</button><button class="btn" id="b5Xlsx" type="button">Download Excel</button></div>
+        </div>
+        <p class="muted small">Big Five (IPIP 50 items). Each score runs from 10 to 50. Levels: Low 10–23, Medium 24–36, High 37–50. Raw scores, not compared with population norms.</p>
+        <div class="scroll" id="b5Table"></div>
+        <p class="muted small" id="b5Link"></p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="stagewrap">
+  <section id="h-lobby" data-screen hidden>
+    <div class="lobby">
+      <div class="center">
+        <div class="qrbox" id="qr"></div>
+        <p class="joinurl" id="joinUrl"></p>
+        <p class="muted">or open the link and enter code</p>
+        <p class="codebig" id="codeBig"></p>
+      </div>
+      <div>
+        <h1 id="lobbyTitle"></h1>
+        <p class="muted" style="font-size:20px">Scan the QR code with your phone camera and write your name.</p>
+        <p class="count"><span id="pCount">0</span> joined</p>
+        <div class="chips" id="chips"></div>
+        <div class="row"><button class="btn" id="startBtn" type="button" disabled>Start quiz</button><span class="kbd">Space = next step</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="h-question" data-screen hidden>
+    <div class="qtop">
+      <span class="qmeta" id="qMeta"></span>
+      <div class="timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2d5c" stroke-width="9"/><circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="#5fb3ff" stroke-width="9" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><span class="s" id="tSecs"></span></div>
+    </div>
+    <p class="qbig" id="qBig"></p>
+    <div class="tiles" id="qTiles"></div>
+    <div class="foot">
+      <span class="answered"><span id="aCount">0</span> / <span id="aTotal">0</span> answered</span>
+      <label class="chk" style="margin:0"><input type="checkbox" id="liveBars"> Show answers live</label>
+      <div class="row"><button class="btn ghost" id="endBtn1" type="button">End quiz</button><button class="btn" id="revealBtn" type="button">Show answer</button></div>
+    </div>
+  </section>
+
+  <section id="h-reveal" data-screen hidden>
+    <div class="qtop"><span class="qmeta" id="rMeta"></span><span class="answered" id="rStat"></span></div>
+    <p class="qbig" id="rBig"></p>
+    <div class="tiles" id="rTiles"></div>
+    <div class="explain" id="rExplain"></div>
+    <div class="foot">
+      <button class="btn ghost" id="endBtn2" type="button">End quiz</button>
+      <div class="row"><button class="btn ghost" id="skipBoardBtn" type="button">Next question</button><button class="btn" id="boardBtn" type="button">Show leaderboard</button></div>
+    </div>
+  </section>
+
+  <section id="h-board" data-screen hidden>
+    <h1>Leaderboard</h1>
+    <p class="muted" id="bMeta" style="font-size:20px"></p>
+    <div class="lb" id="lb"></div>
+    <div class="foot"><button class="btn ghost" id="endBtn3" type="button">End quiz</button><button class="btn" id="nextBtn" type="button">Next question</button></div>
+  </section>
+
+  <section id="h-end" data-screen hidden>
+    <h1 class="center">Final results</h1>
+    <div class="podium" id="podium"></div>
+    <div class="foot" style="margin:0 0 18px"><button class="btn ghost" id="backHomeBtn" type="button">Back to home</button><button class="btn" id="xlsxBtn" type="button">Download Excel</button></div>
+    <div class="scroll"><table id="finalTable"></table></div>
+  </section>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="bigfive.js"></script>
+<script>
+{
+  const $ = Q.$, esc = Q.esc, L = Q.LETTERS, B5 = window.BIGFIVE;
+  const STAGE = ['h-lobby', 'h-question', 'h-reveal', 'h-board', 'h-end'];
+  let user = null, bank = null, byId = {}, code = null, subs = [], tick = null, busy = false, qrFor = null;
+  let S = { meta: null, state: null, players: {}, answers: {}, log: {}, plan: null };
+
+  function show(id) {
+    Q.show(id);
+    const st = STAGE.includes(id);
+    document.body.classList.toggle('stage', st);
+    $('#fsBtn').hidden = !st;
+    $('#homeBtn').hidden = !st;
+    $('#outBtn').hidden = !user || st;
+  }
+  const fmtDate = t => t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+  /* ---------- sign in and admin ---------- */
+  if (!Q.ready || !Q.init()) { show('h-setup'); }
+  else {
+    $('#hTitle').textContent = Q.cfg.title || 'ROEYA Technical Quiz';
+    Q.auth.getRedirectResult().catch(e => { $('#signinErr').textContent = e.message; });
+    Q.auth.onAuthStateChanged(u => {
+      if (!u || u.isAnonymous) { user = null; $('#who').textContent = ''; show('h-signin'); return; }
+      user = u; $('#who').textContent = u.displayName || u.email || '';
+      Q.db.ref('config/adminUid').once('value').then(s => {
+        const a = s.val();
+        if (!a) { show('h-claim'); return; }
+        if (a !== u.uid) { show('h-notadmin'); $('#outBtn').hidden = false; return; }
+        afterAdmin();
+      }).catch(() => { show('h-notadmin'); $('#outBtn').hidden = false; });
+    });
+  }
+
+  $('#signinBtn').addEventListener('click', () => {
+    const p = new firebase.auth.GoogleAuthProvider();
+    $('#signinErr').textContent = '';
+    Q.auth.signInWithPopup(p).catch(e => {
+      if (/popup|environment/.test(e.code || '')) Q.auth.signInWithRedirect(p);
+      else $('#signinErr').textContent = 'Sign-in failed: ' + (e.message || e.code);
+    });
+  });
+  $('#claimBtn').addEventListener('click', () => {
+    Q.db.ref('config/adminUid').set(user.uid).then(afterAdmin).catch(() => { $('#claimErr').textContent = 'Could not save. Another account may already be the admin.'; });
+  });
+  $('#outBtn').addEventListener('click', () => { Q.drop('rq_pass'); Q.auth.signOut(); });
+
+  async function decrypt(pass) {
+    const j = await (await fetch('bank.enc.json', { cache: 'no-store' })).json();
+    const u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u8(j.salt), iterations: j.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8(j.iv) }, key, u8(j.data));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  function setBank(b) {
+    bank = b; byId = {}; b.forEach(q => { byId[q.id] = q; });
+    const t = {}; b.forEach(q => { t[q.topic] = (t[q.topic] || 0) + 1; });
+    $('#bankInfo').textContent = b.length + ' questions: ' + Object.keys(t).map(k => k + ' ' + t[k]).join(' · ');
+  }
+  async function afterAdmin() {
+    const saved = Q.get('rq_pass');
+    if (saved) { try { setBank(await decrypt(saved)); goHome(); return; } catch (e) { Q.drop('rq_pass'); } }
+    show('h-unlock'); setTimeout(() => $('#pass').focus(), 50);
+  }
+  $('#unlockForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const p = $('#pass').value.trim(); if (!p) return;
+    $('#unlockBtn').disabled = true; $('#unlockErr').textContent = '';
+    try { setBank(await decrypt(p)); if ($('#remember').checked) Q.put('rq_pass', p); goHome(); }
+    catch (err) { $('#unlockErr').textContent = 'Wrong unlock phrase.'; }
+    $('#unlockBtn').disabled = false;
+  });
+
+  /* ---------- home ---------- */
+  function goHome() {
+    detach(); code = null;
+    $('#qTitle').value = $('#qTitle').value || Q.cfg.title || 'ROEYA Technical Quiz';
+    renderPast(); show('h-home');
+  }
+  $('#homeBtn').addEventListener('click', goHome);
+  $('#backHomeBtn').addEventListener('click', goHome);
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    $('#t-quiz').hidden = b.dataset.tab !== 't-quiz';
+    $('#t-b5').hidden = b.dataset.tab !== 't-b5';
+    if (b.dataset.tab === 't-b5') loadB5();
+  }));
+
+  function past() { return Q.get('rq_sessions') || []; }
+  function renderPast() {
+    const p = past();
+    $('#pastList').innerHTML = p.length ? '<table><tbody>' +
+      p.map(s => '<tr><td><b>' + esc(s.code) + '</b><div class="small muted" style="white-space:nowrap">' + esc(fmtDate(s.at)) + '</div></td><td class="num" style="white-space:nowrap"><button class="btn ghost" data-open="' + esc(s.code) + '" type="button">Open</button> <button class="btn ghost" data-x="' + esc(s.code) + '" type="button">Excel</button></td></tr>').join('') +
+      '</tbody></table>' : '<p class="empty">No quizzes yet on this device.</p>';
+  }
+  $('#pastList').addEventListener('click', e => {
+    const o = e.target.closest('[data-open]'), x = e.target.closest('[data-x]');
+    if (o) openSession(o.dataset.open);
+    if (x) exportQuiz(x.dataset.x).catch(err => alertBox('Could not export: ' + err.message));
+  });
+  $('#openForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const c = $('#openCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!c) return;
+    Q.db.ref('sessions/' + c + '/meta').once('value').then(s => {
+      if (!s.exists()) { $('#openErr').textContent = 'No quiz with this code.'; return; }
+      remember(c, s.val().title, s.val().createdAt); openSession(c);
+    }).catch(() => { $('#openErr').textContent = 'No quiz with this code.'; });
+  });
+  function remember(c, title, at) {
+    const p = past().filter(s => s.code !== c);
+    p.unshift({ code: c, title: title || '', at: at || Date.now() });
+    Q.put('rq_sessions', p.slice(0, 30));
+  }
+  function alertBox(t) { $('#createErr').textContent = t; }
+
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const genCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => ABC[b % ABC.length]).join('');
+
+  $('#createBtn').addEventListener('click', async () => {
+    const btn = $('#createBtn'); btn.disabled = true; $('#createErr').textContent = '';
+    try {
+      let c = null;
+      for (let i = 0; i < 6 && !c; i++) { const t = genCode(); const s = await Q.db.ref('sessions/' + t + '/meta').once('value'); if (!s.exists()) c = t; }
+      if (!c) throw new Error('no free code');
+      let ids = bank.map(q => q.id);
+      if ($('#qShuffle').checked) for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      const tsel = +$('#qTime').value;
+      const durs = ids.map(id => tsel || byId[id].t || 20);
+      const title = $('#qTitle').value.trim() || Q.cfg.title || 'ROEYA Technical Quiz';
+      await Q.db.ref('sessions/' + c).set({
+        meta: { title, createdAt: Q.TS(), open: true, total: ids.length },
+        plan: { ids, durs },
+        state: { phase: 'lobby', total: ids.length }
+      });
+      remember(c, title, Date.now());
+      openSession(c);
+    } catch (err) { $('#createErr').textContent = 'Could not start the quiz. Check you are signed in as admin.'; }
+    btn.disabled = false;
+  });
+
+  /* ---------- live session ---------- */
+  function detach() { subs.forEach(f => f()); subs = []; clearInterval(tick); tick = null; qrFor = null; }
+  function sub(path, fn) {
+    const r = Q.db.ref('sessions/' + code + '/' + path);
+    const cb = s => { fn(s.val()); renderStage(); };
+    r.on('value', cb);
+    subs.push(() => r.off('value', cb));
+  }
+  function openSession(c) {
+    detach(); code = c;
+    S = { meta: null, state: null, players: {}, answers: {}, log: {}, plan: null };
+    sub('meta', v => { S.meta = v; });
+    sub('plan', v => { S.plan = v; });
+    sub('players', v => { S.players = v || {}; });
+    sub('answers', v => { S.answers = v || {}; });
+    sub('log', v => { S.log = v || {}; });
+    sub('state', v => { S.state = v; });
+    tick = setInterval(onTick, 200);
+  }
+
+  const nPlayers = () => Object.keys(S.players || {}).length;
+  const ansFor = qk => (S.answers && S.answers[qk]) || {};
+  function counts(qk) { const c = [0, 0, 0, 0]; Object.values(ansFor(qk)).forEach(a => { if (a && a.c >= 0 && a.c <= 3) c[a.c]++; }); return c; }
+  const current = () => S.plan && S.state && S.state.q != null ? byId[S.plan.ids[S.state.q]] : null;
+
+  function renderStage() {
+    if (!code || !S.state || !S.meta) return;
+    const st = S.state, ph = st.phase;
+    $('#hTitle').textContent = S.meta.title || 'ROEYA Technical Quiz';
+    if (ph === 'lobby') return renderLobby();
+    if (ph === 'question') return renderQuestion();
+    if (ph === 'reveal') return renderReveal();
+    if (ph === 'board') return renderBoard();
+    if (ph === 'end') return renderEnd();
+  }
+
+  function joinUrl() { return new URL('./', location.href).href + '?s=' + code; }
+  function renderLobby() {
+    const url = joinUrl();
+    if (qrFor !== code) {
+      $('#qr').innerHTML = '';
+      if (window.QRCode) new QRCode($('#qr'), { text: url, width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M });
+      else $('#qr').textContent = 'QR library not loaded';
+      qrFor = code;
+    }
+    $('#joinUrl').textContent = url;
+    $('#codeBig').textContent = code;
+    $('#lobbyTitle').textContent = S.meta.title;
+    const ps = Object.values(S.players).sort((a, b) => (a.at || 0) - (b.at || 0));
+    $('#pCount').textContent = ps.length;
+    $('#chips').innerHTML = ps.map(p => '<span class="chip">' + esc(p.name) + '</span>').join('');
+    $('#startBtn').disabled = !ps.length;
+    show('h-lobby');
+  }
+
+  function tilesHtml(opts, c, opt) {
+    const tot = c.reduce((a, b) => a + b, 0) || 1;
+    return opts.map((o, i) => {
+      const cls = 'tile o' + i + (opt.correct != null ? (i === opt.correct ? ' win' : ' dim') : '');
+      const n = opt.showCounts ? '<span class="n">' + c[i] + '</span>' : '';
+      const fill = opt.showCounts ? '<span class="fill" style="width:' + (100 * c[i] / tot) + '%"></span>' : '';
+      return '<div class="' + cls + '">' + fill + '<span class="k">' + (opt.correct === i ? '✓' : L[i]) + '</span><span class="t">' + esc(o) + '</span>' + n + '</div>';
+    }).join('');
+  }
+
+  function renderQuestion() {
+    const st = S.state;
+    $('#qMeta').textContent = 'Question ' + (st.q + 1) + ' of ' + st.total + ' · ' + (st.topic || '');
+    $('#qBig').textContent = st.text || '';
+    $('#qTiles').innerHTML = tilesHtml(st.options || [], counts(st.qk), { showCounts: $('#liveBars').checked });
+    $('#aCount').textContent = Object.keys(ansFor(st.qk)).length;
+    $('#aTotal').textContent = nPlayers();
+    show('h-question'); onTick();
+  }
+  $('#liveBars').addEventListener('change', renderStage);
+
+  function onTick() {
+    const st = S.state;
+    if (!st || st.phase !== 'question') return;
+    const dur = st.dur * 1000, left = Math.max(0, (st.startedAt || Q.now()) + dur - Q.now());
+    $('#tSecs').textContent = Math.ceil(left / 1000);
+    $('#ring').setAttribute('stroke-dashoffset', (276.46 * (1 - left / dur)).toFixed(1));
+    const n = nPlayers(), a = Object.keys(ansFor(st.qk)).length;
+    if (left <= 0 || (n > 0 && a >= n)) reveal();
+  }
+
+  function reveal() {
+    const st = S.state, q = current();
+    if (busy || !st || st.phase !== 'question' || !q) return;
+    busy = true;
+    const entry = { id: q.id, startedAt: st.startedAt || Q.now(), dur: st.dur, correct: q.c };
+    const log = Object.assign({}, S.log, { [st.qk]: entry });
+    const sc = Q.scores(S.players, S.answers, log);
+    Q.db.ref('sessions/' + code).update({
+      ['log/' + st.qk]: entry, 'state/phase': 'reveal', 'state/correct': q.c, 'state/explain': q.x || '', 'state/scores': sc.map
+    }).finally(() => { busy = false; });
+  }
+  $('#revealBtn').addEventListener('click', reveal);
+
+  function renderReveal() {
+    const st = S.state, c = counts(st.qk), n = c.reduce((a, b) => a + b, 0), ok = c[st.correct] || 0;
+    $('#rMeta').textContent = 'Question ' + (st.q + 1) + ' of ' + st.total + ' · ' + (st.topic || '');
+    $('#rStat').textContent = ok + ' of ' + nPlayers() + ' correct';
+    $('#rBig').textContent = st.text || '';
+    $('#rTiles').innerHTML = tilesHtml(st.options || [], c, { showCounts: true, correct: st.correct });
+    $('#rExplain').innerHTML = '<b>Answer ' + L[st.correct] + '.</b> ' + esc(st.explain || '');
+    const last = st.q + 1 >= st.total;
+    $('#skipBoardBtn').textContent = last ? 'Finish quiz' : 'Next question';
+    show('h-reveal');
+  }
+
+  function board() {
+    if (busy) return; busy = true;
+    const sc = Q.scores(S.players, S.answers, S.log);
+    const top = sc.list.slice(0, 5).map(p => ({ n: p.name, s: p.s, k: p.k }));
+    Q.db.ref('sessions/' + code + '/state').update({ phase: 'board', top, scores: sc.map }).finally(() => { busy = false; });
+  }
+  $('#boardBtn').addEventListener('click', board);
+
+  function renderBoard() {
+    const st = S.state, top = st.top || [], max = Math.max(1, ...top.map(t => t.s));
+    $('#bMeta').textContent = 'After question ' + (st.q + 1) + ' of ' + st.total;
+    $('#lb').innerHTML = top.length ? top.map((t, i) => '<div class="lbrow"><span class="r">' + (i + 1) + '</span><span><span class="nm">' + esc(t.n) + '</span><div class="bar" style="margin-top:8px;background:#1d2d5c"><i style="width:' + (100 * t.s / max) + '%;background:#5fb3ff"></i></div></span><span class="pts">' + t.s.toLocaleString() + '</span></div>').join('') : '<p class="muted">No points yet.</p>';
+    $('#nextBtn').textContent = st.q + 1 >= st.total ? 'Finish quiz' : 'Next question';
+    show('h-board');
+  }
+
+  function startQuestion(i) {
+    if (busy || !S.plan) return; busy = true;
+    const q = byId[S.plan.ids[i]];
+    if (!q) { busy = false; return; }
+    Q.db.ref('sessions/' + code + '/state').set({
+      phase: 'question', q: i, qk: 'q' + i, total: S.plan.ids.length,
+      text: q.q, options: q.o, topic: q.topic, dur: S.plan.durs[i], startedAt: Q.TS()
+    }).finally(() => { busy = false; });
+  }
+  function next() {
+    const st = S.state; if (!st) return;
+    const i = (st.q == null ? -1 : st.q) + 1;
+    if (i < st.total) startQuestion(i); else finish();
+  }
+  function finish() {
+    if (busy) return; busy = true;
+    const sc = Q.scores(S.players, S.answers, S.log);
+    const top = sc.list.slice(0, 10).map(p => ({ n: p.name, s: p.s, k: p.k }));
+    Q.db.ref('sessions/' + code).update({ 'state/phase': 'end', 'state/scores': sc.map, 'state/top': top, 'state/asked': Object.keys(S.log || {}).length, 'meta/open': false }).finally(() => { busy = false; });
+  }
+  $('#startBtn').addEventListener('click', () => startQuestion(0));
+  $('#skipBoardBtn').addEventListener('click', next);
+  $('#nextBtn').addEventListener('click', next);
+  ['#endBtn1', '#endBtn2', '#endBtn3'].forEach(id => $(id).addEventListener('click', finish));
+
+  function renderEnd() {
+    const sc = Q.scores(S.players, S.answers, S.log), list = sc.list;
+    const asked = Object.keys(S.log || {}).length;
+    const order = [1, 0, 2], hts = [200, 150, 110];
+    $('#podium').innerHTML = order.filter(i => list[i]).map(i => '<div class="pod"><div class="nm">' + esc(list[i].name) + '</div><div class="pt">' + list[i].s.toLocaleString() + ' pts</div><div class="blk" style="height:' + hts[i] + 'px">' + (i + 1) + '</div></div>').join('');
+    $('#finalTable').innerHTML = '<thead><tr><th class="num">#</th><th>Name</th><th class="num">Correct</th><th class="num">Score</th><th class="num">Points</th></tr></thead><tbody>' +
+      list.map((p, i) => '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(p.name) + '</td><td class="num">' + p.k + ' / ' + asked + '</td><td class="num">' + (asked ? Math.round(100 * p.k / asked) : 0) + '%</td><td class="num">' + p.s.toLocaleString() + '</td></tr>').join('') + '</tbody>';
+    show('h-end');
+  }
+  $('#xlsxBtn').addEventListener('click', () => exportQuiz(code).catch(err => { $('#xlsxBtn').textContent = 'Export failed'; console.error(err); }));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,select,textarea')) return;
+    if (![' ', 'Enter', 'ArrowRight'].includes(e.key)) return;
+    const vis = STAGE.find(id => !$('#' + id).hidden);
+    const btn = { 'h-lobby': '#startBtn', 'h-question': '#revealBtn', 'h-reveal': '#boardBtn', 'h-board': '#nextBtn' }[vis];
+    if (btn && !$(btn).disabled) { e.preventDefault(); $(btn).click(); }
+  });
+  $('#fsBtn').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+  });
+
+  /* ---------- Excel: quiz ---------- */
+  const day = () => new Date().toISOString().slice(0, 10);
+  function sheet(rows, widths) { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = widths.map(w => ({ wch: w })); return ws; }
+  async function exportQuiz(c) {
+    const d = (await Q.db.ref('sessions/' + c).once('value')).val();
+    if (!d) throw new Error('quiz not found');
+    const players = d.players || {}, answers = d.answers || {}, log = d.log || {};
+    const qn = qk => +qk.slice(1) + 1;
+    const qks = Object.keys(log).filter(k => log[k]).sort((a, b) => qn(a) - qn(b));
+    const sc = Q.scores(players, answers, log);
+    const qOf = qk => byId[log[qk].id] || { q: '(question removed)', o: ['', '', '', ''], topic: '', x: '' };
+    const short = uid => uid.slice(0, 6);
+
+    const sum = [['Rank', 'Name', 'Correct', 'Wrong', 'No answer', 'Score %', 'Points', 'Average time (s)', 'Player ID']];
+    sc.list.forEach((p, i) => {
+      let wrong = 0, none = 0, tsum = 0, tn = 0;
+      qks.forEach(qk => {
+        const a = answers[qk] && answers[qk][p.uid];
+        if (!a) { none++; return; }
+        if (a.c !== log[qk].correct) wrong++;
+        tsum += (a.t - log[qk].startedAt) / 1000; tn++;
+      });
+      sum.push([i + 1, p.name, p.k, wrong, none, qks.length ? Math.round(100 * p.k / qks.length) : 0, p.s, tn ? +(tsum / tn).toFixed(1) : '', short(p.uid)]);
+    });
+
+    const topics = [...new Set(qks.map(qk => qOf(qk).topic))];
+    const byTopic = [['Name', ...topics.map(t => t + ' %')]];
+    sc.list.forEach(p => {
+      byTopic.push([p.name, ...topics.map(t => {
+        const qs = qks.filter(qk => qOf(qk).topic === t);
+        const ok = qs.filter(qk => answers[qk] && answers[qk][p.uid] && answers[qk][p.uid].c === log[qk].correct).length;
+        return qs.length ? Math.round(100 * ok / qs.length) : '';
+      })]);
+    });
+
+    const ans = [['Name', 'Q#', 'Topic', 'Question', 'Answer given', 'Correct answer', 'Result', 'Time (s)', 'Points']];
+    sc.list.forEach(p => qks.forEach(qk => {
+      const q = qOf(qk), lg = log[qk], a = answers[qk] && answers[qk][p.uid];
+      const okA = a && a.c === lg.correct;
+      ans.push([p.name, qn(qk), q.topic, q.q, a ? L[a.c] + '. ' + q.o[a.c] : '', L[lg.correct] + '. ' + q.o[lg.correct], a ? (okA ? 'Correct' : 'Wrong') : 'No answer',
+        a ? +((a.t - lg.startedAt) / 1000).toFixed(1) : '', okA ? Q.points(a.t - lg.startedAt, lg.dur) : 0]);
+    }));
+
+    const qs = [['Q#', 'Topic', 'Question', 'A', 'B', 'C', 'D', 'Correct', 'Answered', '% correct', 'Explanation']];
+    qks.forEach(qk => {
+      const q = qOf(qk), all = Object.values(answers[qk] || {}), ok = all.filter(a => a.c === log[qk].correct).length;
+      qs.push([qn(qk), q.topic, q.q, q.o[0], q.o[1], q.o[2], q.o[3], L[log[qk].correct], all.length, all.length ? Math.round(100 * ok / all.length) : '', q.x || '']);
+    });
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet(sum, [6, 26, 9, 8, 10, 9, 9, 15, 10]), 'Summary');
+    XLSX.utils.book_append_sheet(wb, sheet(byTopic, [26, ...topics.map(() => 18)]), 'By topic');
+    XLSX.utils.book_append_sheet(wb, sheet(ans, [24, 5, 16, 50, 40, 40, 11, 9, 8]), 'Answers');
+    XLSX.utils.book_append_sheet(wb, sheet(qs, [5, 16, 50, 30, 30, 30, 30, 8, 9, 9, 50]), 'Questions');
+    XLSX.writeFile(wb, 'ROEYA-quiz-' + c + '-' + day() + '.xlsx');
+  }
+
+  /* ---------- personality results ---------- */
+  let b5rows = [];
+  function loadB5() {
+    $('#b5Table').innerHTML = '<div class="spin"></div>';
+    $('#b5Link').textContent = 'Test link for the team: ' + new URL('test.html', location.href).href;
+    Q.db.ref('bigfive').once('value').then(s => {
+      const v = s.val() || {};
+      b5rows = Object.keys(v).map(uid => Object.assign({ uid }, v[uid])).filter(r => r.scores).sort((a, b) => (b.at || 0) - (a.at || 0));
+      $('#b5Count').textContent = '(' + b5rows.length + ')';
+      const F = Object.keys(B5.factors);
+      $('#b5Table').innerHTML = b5rows.length ? '<table><thead><tr><th>Name</th><th>Date</th>' + F.map(f => '<th>' + esc(B5.factors[f].replace(' (intellect)', '').replace('Emotional stability', 'Stability')) + '</th>').join('') + '</tr></thead><tbody>' +
+        b5rows.map(r => '<tr><td><b>' + esc(r.name) + '</b></td><td class="small" style="white-space:nowrap">' + esc(fmtDate(r.at)) + '</td>' + F.map(f => {
+          const raw = r.scores[f];
+          return '<td><span class="mini"><span class="bar"><i style="width:' + B5.pct(raw) + '%"></i></span>' + raw + ' · ' + B5.level(raw) + '</span></td>';
+        }).join('') + '</tr>').join('') + '</tbody></table>' : '<p class="empty">No results yet.</p>';
+    }).catch(() => { $('#b5Table').innerHTML = '<p class="empty">Could not load results. Check you are signed in as admin.</p>'; });
+  }
+  $('#b5Reload').addEventListener('click', loadB5);
+  $('#b5Xlsx').addEventListener('click', () => {
+    const F = Object.keys(B5.factors), names = F.map(f => B5.factors[f]);
+    const main = [['Name', 'Date', ...names, ...names.map(n => n + ' level')]];
+    b5rows.forEach(r => main.push([r.name, fmtDate(r.at), ...F.map(f => r.scores[f]), ...F.map(f => B5.level(r.scores[f]))]));
+    const items = [['Name', 'Date', ...B5.items.map((it, i) => (i + 1) + '. ' + it[0])]];
+    b5rows.forEach(r => items.push([r.name, fmtDate(r.at), ...(r.items || [])]));
+    const about = [['Big Five personality test (IPIP 50-item markers, public domain)'], [''], ['Scores run from 10 to 50 for each trait.'], ['Levels: Low 10–23, Medium 24–36, High 37–50.'],
+      ['These are raw scores, not compared with population norms.'], ['Answers: 1 = very inaccurate ... 5 = very accurate. Reverse-keyed items are flipped before scoring.']];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet(main, [26, 20, 14, 14, 16, 18, 18, 12, 12, 12, 12, 12]), 'Big Five');
+    XLSX.utils.book_append_sheet(wb, sheet(items, [26, 20, ...B5.items.map(() => 14)]), 'Item answers');
+    XLSX.utils.book_append_sheet(wb, sheet(about, [90]), 'About');
+    XLSX.writeFile(wb, 'ROEYA-personality-results-' + day() + '.xlsx');
+  });
+}
+</script>
+</body>
+</html>

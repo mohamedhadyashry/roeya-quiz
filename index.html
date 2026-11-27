@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROEYA Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.qtext{font-size:20px;font-weight:800;color:var(--navy);margin:6px 0 16px;line-height:1.3}
+.secs{font-weight:800;font-variant-numeric:tabular-nums;color:var(--navy)}
+.mark{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;margin:6px auto 14px;font-size:44px;color:#fff;font-weight:800}
+.mark.ok{background:var(--ok)}.mark.bad{background:var(--bad)}.mark.none{background:#9aa6bd}
+.score{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.chosen{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;color:#fff;font-weight:800;margin:8px 0 4px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <img class="logo" src="logo.png" alt="ROEYA Training Center">
+    <span class="tag" id="codeTag" hidden></span>
+  </div>
+
+  <section id="s-load" data-screen class="card center"><div class="spin"></div><p class="muted">Connecting…</p></section>
+
+  <section id="s-setup" data-screen hidden class="card"><h2>Not ready yet</h2><p class="muted">The quiz is still being set up. Please try again later.</p></section>
+
+  <section id="s-code" data-screen hidden class="card">
+    <h1>Join the quiz</h1>
+    <form id="codeForm" novalidate>
+      <label for="code">Quiz code</label>
+      <input class="input" id="code" autocomplete="off" autocapitalize="characters" maxlength="8" placeholder="e.g. 7KQ2MX">
+      <p class="err" id="codeErr"></p>
+      <button class="btn wide" type="submit">Continue</button>
+    </form>
+  </section>
+
+  <section id="s-join" data-screen hidden class="card">
+    <h1 id="joinTitle">ROEYA Technical Quiz</h1>
+    <p class="muted">Write your full name, then wait for the first question.</p>
+    <form id="joinForm" novalidate>
+      <label for="name">Your name</label>
+      <input class="input" id="name" autocomplete="name" maxlength="40" placeholder="First and last name">
+      <p class="err" id="joinErr"></p>
+      <button class="btn wide" type="submit" id="joinBtn">Join</button>
+    </form>
+  </section>
+
+  <section id="s-wait" data-screen hidden class="card center">
+    <h2>You're in, <span id="meName"></span></h2>
+    <div class="spin"></div>
+    <p class="muted">Look at the screen. The quiz starts soon.</p>
+  </section>
+
+  <section id="s-q" data-screen hidden>
+    <div class="qhead"><span class="pill" id="qNum"></span><span class="secs" id="qSecs"></span></div>
+    <div class="bar"><i id="qBar"></i></div>
+    <p class="qtext" id="qText"></p>
+    <div class="opts" id="qOpts"></div>
+    <p class="err" id="qErr"></p>
+  </section>
+
+  <section id="s-sent" data-screen hidden class="card center">
+    <h2>Answer sent</h2>
+    <div id="sentChoice"></div>
+    <p class="muted">Wait for the result on the screen.</p>
+  </section>
+
+  <section id="s-late" data-screen hidden class="card center">
+    <h2>Time's up</h2>
+    <p class="muted">Wait for the next question.</p>
+  </section>
+
+  <section id="s-res" data-screen hidden class="card center">
+    <div class="mark" id="resMark"></div>
+    <h2 id="resTitle"></h2>
+    <p class="muted" id="resText"></p>
+    <div class="score" id="resScore"></div>
+  </section>
+
+  <section id="s-end" data-screen hidden class="card center">
+    <h2>Quiz finished</h2>
+    <p class="big" id="endScore"></p>
+    <p class="muted" id="endText"></p>
+    <p>Thank you for taking part.</p>
+  </section>
+
+  <section id="s-msg" data-screen hidden class="card center"><h2 id="msgTitle"></h2><p class="muted" id="msgText"></p></section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = Q.$, esc = Q.esc;
+  const params = new URLSearchParams(location.search);
+  let code = (params.get('s') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let uid = null, meta = null, state = null, me = null, tick = null;
+
+  const msg = (t, x) => { $('#msgTitle').textContent = t; $('#msgText').textContent = x; Q.show('s-msg'); };
+  const saveMe = () => Q.put('rq_p_' + code, me);
+
+  function start() {
+    if (!Q.ready || !Q.init()) { Q.show('s-setup'); return; }
+    Q.auth.onAuthStateChanged(u => {
+      if (!u) { Q.auth.signInAnonymously().catch(() => msg('Cannot connect', 'Check your internet and refresh the page.')); return; }
+      if (uid) return;
+      uid = u.uid;
+      code ? openSession() : Q.show('s-code');
+    });
+  }
+
+  $('#codeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const c = $('#code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length < 4) { $('#codeErr').textContent = 'Enter the code shown on the screen.'; return; }
+    code = c; openSession();
+  });
+
+  function openSession() {
+    $('#codeTag').textContent = 'Code ' + code; $('#codeTag').hidden = false;
+    me = Q.get('rq_p_' + code) || { name: '', ans: {} };
+    Q.db.ref('sessions/' + code + '/meta').once('value').then(s => {
+      meta = s.val();
+      if (!meta) { $('#codeErr').textContent = 'No quiz with this code.'; Q.show('s-code'); return; }
+      $('#joinTitle').textContent = meta.title || 'ROEYA Technical Quiz';
+      if (me.name) { listen(); return; }
+      if (!meta.open) { msg('This quiz is closed', 'Ask the presenter for a new code.'); return; }
+      Q.show('s-join'); setTimeout(() => $('#name').focus(), 50);
+    }).catch(() => { $('#codeErr').textContent = 'No quiz with this code.'; Q.show('s-code'); });
+  }
+
+  $('#joinForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#name').value.replace(/\s+/g, ' ').trim();
+    if (name.length < 2) { $('#joinErr').textContent = 'Please write your name.'; return; }
+    $('#joinBtn').disabled = true; $('#joinErr').textContent = '';
+    Q.db.ref('sessions/' + code + '/players/' + uid).set({ name, at: Q.TS() }).then(() => {
+      me.name = name; saveMe(); listen();
+    }).catch(() => { $('#joinBtn').disabled = false; $('#joinErr').textContent = 'Could not join. The quiz may be closed.'; });
+  });
+
+  function listen() {
+    $('#meName').textContent = me.name;
+    Q.db.ref('sessions/' + code + '/state').on('value', s => { state = s.val(); render(); },
+      () => msg('Cannot load the quiz', 'Refresh the page.'));
+  }
+
+  function myScore() {
+    const sc = state && state.scores && state.scores[uid];
+    if (!sc) return '';
+    return '<span class="pill">' + sc.s.toLocaleString() + ' points</span><span class="pill">Rank ' + sc.r + '</span>';
+  }
+
+  function render() {
+    clearInterval(tick);
+    if (!state) { Q.show('s-wait'); return; }
+    const ph = state.phase, qk = state.qk, mine = qk != null ? me.ans[qk] : undefined;
+    if (ph === 'lobby') { Q.show('s-wait'); return; }
+    if (ph === 'question') {
+      if (mine != null) { showSent(mine); return; }
+      showQuestion(); return;
+    }
+    if (ph === 'reveal' || ph === 'board') {
+      const ok = mine != null && mine === state.correct;
+      const m = $('#resMark');
+      m.className = 'mark ' + (mine == null ? 'none' : ok ? 'ok' : 'bad');
+      m.textContent = mine == null ? '–' : ok ? '✓' : '✗';
+      $('#resTitle').textContent = mine == null ? 'No answer' : ok ? 'Correct!' : 'Not this time';
+      $('#resText').textContent = ok ? '' : 'Correct answer: ' + Q.LETTERS[state.correct] + ' · ' + ((state.options || [])[state.correct] || '');
+      $('#resScore').innerHTML = myScore();
+      Q.show('s-res'); return;
+    }
+    if (ph === 'end') {
+      const sc = state.scores && state.scores[uid];
+      $('#endScore').textContent = sc ? sc.k + ' / ' + (state.asked || state.total || '') : '–';
+      $('#endText').textContent = sc ? 'correct answers · ' + sc.s.toLocaleString() + ' points · rank ' + sc.r : 'You did not answer any question.';
+      Q.show('s-end'); return;
+    }
+    Q.show('s-wait');
+  }
+
+  function showSent(c) {
+    $('#sentChoice').innerHTML = '<span class="chosen o' + c + '"><b>' + Q.LETTERS[c] + '</b> ' + esc((state.options || [])[c]) + '</span>';
+    Q.show('s-sent');
+  }
+
+  function showQuestion() {
+    const qk = state.qk, end = (state.startedAt || Q.now()) + state.dur * 1000;
+    $('#qNum').textContent = 'Question ' + (state.q + 1) + ' of ' + state.total;
+    $('#qText').textContent = state.text || '';
+    $('#qErr').textContent = '';
+    $('#qOpts').innerHTML = (state.options || []).map((o, i) =>
+      '<button class="opt o' + i + '" data-c="' + i + '"><span class="k">' + Q.LETTERS[i] + '</span><span>' + esc(o) + '</span></button>').join('');
+    const upd = () => {
+      const left = Math.max(0, end - Q.now());
+      $('#qSecs').textContent = Math.ceil(left / 1000) + ' s';
+      $('#qBar').style.width = (100 * left / (state.dur * 1000)) + '%';
+      if (left <= 0) { clearInterval(tick); if (me.ans[qk] == null) Q.show('s-late'); }
+    };
+    upd(); tick = setInterval(upd, 200);
+    Q.show('s-q');
+  }
+
+  $('#qOpts').addEventListener('click', e => {
+    const b = e.target.closest('.opt'); if (!b || !state || state.phase !== 'question') return;
+    const c = +b.dataset.c, qk = state.qk;
+    if (me.ans[qk] != null) return;
+    $('#qOpts').querySelectorAll('.opt').forEach(x => { x.disabled = true; });
+    me.ans[qk] = c;
+    Q.db.ref('sessions/' + code + '/answers/' + qk + '/' + uid).set({ c, t: Q.TS() }).then(() => {
+      saveMe(); clearInterval(tick); showSent(c);
+    }).catch(() => {
+      delete me.ans[qk];
+      $('#qErr').textContent = 'Too late, the answer was not saved.';
+    });
+  });
+
+  start();
+}
+</script>
+</body>
+</html>
