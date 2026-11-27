@@ -8,17 +8,24 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="common.css">
 <style>
-.item{padding:16px 0;border-bottom:1px solid var(--line)}
+.item{padding:18px 0;border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
-.item p{font-weight:700;margin:0 0 10px;font-size:17px}
-.item p .n{color:var(--muted);font-weight:700;margin-right:6px}
-.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.scale button{min-height:48px;padding:6px 4px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:18px;font-weight:800;color:var(--ink);cursor:pointer}
-.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:700;margin-top:5px}
-.legend{display:grid;gap:2px;font-size:13px;color:var(--muted);background:#f3f6fb;border-radius:10px;padding:10px 12px;margin:12px 0 4px}
-.legend b{color:var(--ink);display:inline-block;width:18px}
-.scale button.on{background:var(--blue);border-color:var(--blue);color:#fff}
-.item.miss{background:#fff4f4;border-radius:10px;padding-inline:10px}
+.item.miss{background:#fff4f4;border-radius:12px;padding-inline:10px}
+.num{font-size:13px;font-weight:800;color:var(--muted);margin-bottom:6px}
+.sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;font-weight:700;font-size:16px;line-height:1.3;margin-bottom:12px}
+.sides .r{text-align:right}
+.scale5{display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+.scale5 button{flex:none;border-radius:50%;background:#fff;cursor:pointer;padding:0;border:3px solid}
+.scale5 .s1,.scale5 .s5{width:46px;height:46px}
+.scale5 .s2,.scale5 .s4{width:36px;height:36px}
+.scale5 .s3{width:26px;height:26px;border-color:#a7b2c6}
+.scale5 .s1,.scale5 .s2{border-color:var(--blue)}
+.scale5 .s4,.scale5 .s5{border-color:var(--d)}
+.scale5 .s1.on,.scale5 .s2.on{background:var(--blue)}
+.scale5 .s4.on,.scale5 .s5.on{background:var(--d)}
+.scale5 .s3.on{background:#a7b2c6}
+.scale5 button:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.ends{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--muted);margin-top:6px}
 .nav{display:flex;gap:10px;margin-top:18px}
 .nav .btn{flex:1}
 .prog{display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:var(--muted);margin:0 0 8px}
@@ -35,9 +42,9 @@ ul.plain{padding-left:20px;margin:0 0 14px}
   <section id="s-intro" data-screen hidden class="card">
     <h1>Personality test</h1>
     <ul class="plain">
-      <li>50 short statements. It takes about 10 minutes.</li>
+      <li>32 quick choices. It takes about 5 minutes.</li>
+      <li>For each pair, tap the side that sounds more like you. The bigger circles mean "very much".</li>
       <li>There are no right or wrong answers.</li>
-      <li>Describe yourself as you are now, not as you wish to be.</li>
       <li>Your answers go only to <span id="ownerName">Dr. Hady</span>.</li>
     </ul>
     <form id="introForm" novalidate>
@@ -51,8 +58,6 @@ ul.plain{padding-left:20px;margin:0 0 14px}
   <section id="s-items" data-screen hidden class="card">
     <div class="prog"><span id="pageNum"></span><span id="doneNum"></span></div>
     <div class="bar"><i id="progBar"></i></div>
-    <p class="muted small" style="margin:12px 0 0">How well does each statement describe you?</p>
-    <div class="legend" id="legend"></div>
     <div id="items"></div>
     <p class="err" id="itemsErr"></p>
     <div class="nav"><button class="btn ghost" id="back" type="button">Back</button><button class="btn" id="next" type="button">Next</button></div>
@@ -72,10 +77,11 @@ ul.plain{padding-left:20px;margin:0 0 14px}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
-<script src="bigfive.js"></script>
+<script src="type4.js"></script>
 <script>
 {
-  const $ = Q.$, B = window.BIGFIVE, PER = 10, N = B.items.length, KEY = 'rq_b5';
+  const $ = Q.$, T = window.TYPE4, PER = 8, N = T.items.length, KEY = 'rq_t4';
+  const LABELS = ['Very much the left', 'A bit the left', 'In between', 'A bit the right', 'Very much the right'];
   let uid = null, page = 0;
   let draft = Q.get(KEY) || { name: '', ans: Array(N).fill(0), sent: false };
   const owner = Q.cfg.owner || 'Dr. Hady';
@@ -105,20 +111,24 @@ ul.plain{padding-left:20px;margin:0 0 14px}
     renderPage();
   });
 
-  const GLOSS = { 'Seldom feel blue.': 'seldom (rarely) feel blue (sad).', 'Often feel blue.': 'often feel blue (sad).', 'Shirk my duties.': 'shirk (avoid) my duties.', 'Am exacting in my work.': 'am exacting (very precise) in my work.' };
-  const say = t => 'I ' + (GLOSS[t] || (t.charAt(0).toLowerCase() + t.slice(1)));
-  $('#legend').innerHTML = B.scale.map((s, v) => '<span><b>' + (v + 1) + '</b>' + s + '</span>').join('');
-  function renderPage() {
-    const from = page * PER, to = Math.min(N, from + PER), pages = Math.ceil(N / PER);
-    $('#pageNum').textContent = 'Page ' + (page + 1) + ' of ' + pages;
+  function progress() {
     const done = draft.ans.filter(Boolean).length;
     $('#doneNum').textContent = done + ' of ' + N + ' answered';
     $('#progBar').style.width = (100 * done / N) + '%';
+  }
+
+  function renderPage() {
+    const from = page * PER, to = Math.min(N, from + PER), pages = Math.ceil(N / PER);
+    $('#pageNum').textContent = 'Page ' + (page + 1) + ' of ' + pages;
+    progress();
     let h = '';
     for (let i = from; i < to; i++) {
-      h += '<div class="item" id="it' + i + '"><p><span class="n">' + (i + 1) + '.</span>' + Q.esc(say(B.items[i][0])) + '</p><div class="scale" role="radiogroup" aria-label="Statement ' + (i + 1) + '">' +
-        B.scale.map((s, v) => '<button type="button" role="radio" title="' + s + '" aria-label="' + (v + 1) + ', ' + s + '" aria-checked="' + (draft.ans[i] === v + 1) + '" class="' + (draft.ans[i] === v + 1 ? 'on' : '') + '" data-i="' + i + '" data-v="' + (v + 1) + '">' + (v + 1) + '</button>').join('') +
-        '</div><div class="ends"><span>Very inaccurate</span><span>Very accurate</span></div></div>';
+      const [l, r] = T.sides(i);
+      h += '<div class="item" id="it' + i + '"><div class="num">' + (i + 1) + ' of ' + N + '</div>' +
+        '<div class="sides"><span>' + Q.esc(l) + '</span><span class="r">' + Q.esc(r) + '</span></div>' +
+        '<div class="scale5" role="radiogroup" aria-label="Choice ' + (i + 1) + '">' +
+        [1, 2, 3, 4, 5].map(v => '<button type="button" role="radio" class="s' + v + (draft.ans[i] === v ? ' on' : '') + '" aria-checked="' + (draft.ans[i] === v) + '" aria-label="' + LABELS[v - 1] + '" title="' + LABELS[v - 1] + '" data-i="' + i + '" data-v="' + v + '"></button>').join('') +
+        '</div><div class="ends"><span>More like left</span><span>More like right</span></div></div>';
     }
     $('#items').innerHTML = h;
     $('#itemsErr').textContent = '';
@@ -133,20 +143,17 @@ ul.plain{padding-left:20px;margin:0 0 14px}
     b.parentNode.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
     $('#it' + i).classList.remove('miss');
     if (!document.querySelector('.item.miss')) $('#itemsErr').textContent = '';
-    const done = draft.ans.filter(Boolean).length;
-    $('#doneNum').textContent = done + ' of ' + N + ' answered';
-    $('#progBar').style.width = (100 * done / N) + '%';
+    progress();
   });
 
   $('#back').addEventListener('click', () => { if (page === 0) { Q.show('s-intro'); return; } page--; renderPage(); });
 
   $('#next').addEventListener('click', () => {
-    const from = page * PER, to = Math.min(N, from + PER);
-    const miss = [];
+    const from = page * PER, to = Math.min(N, from + PER), miss = [];
     for (let i = from; i < to; i++) if (!draft.ans[i]) miss.push(i);
     if (miss.length) {
       miss.forEach(i => $('#it' + i).classList.add('miss'));
-      $('#itemsErr').textContent = 'Please answer every statement on this page.';
+      $('#itemsErr').textContent = 'Please answer every pair on this page.';
       $('#it' + miss[0]).scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -156,8 +163,8 @@ ul.plain{padding-left:20px;margin:0 0 14px}
 
   function send() {
     const btn = $('#next'); btn.disabled = true; $('#itemsErr').textContent = '';
-    const raw = B.score(draft.ans);
-    Q.db.ref('bigfive/' + uid).set({ name: draft.name, at: Q.TS(), items: draft.ans, scores: raw }).then(() => {
+    const r = T.score(draft.ans);
+    Q.db.ref('bigfive/' + uid).set({ name: draft.name, at: Q.TS(), kind: 'type4', answers: draft.ans, type: r.type, pct: r.pct, raw: r.raw }).then(() => {
       draft.sent = true; save(); btn.disabled = false; Q.show('s-done');
     }).catch(() => { btn.disabled = false; $('#itemsErr').textContent = 'Could not send. Check your internet and try again.'; });
   }

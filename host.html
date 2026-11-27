@@ -186,7 +186,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
           <h2 style="margin:0">Personality results <span class="muted small" id="b5Count"></span></h2>
           <div class="row"><button class="btn ghost" id="b5Reload" type="button">Refresh</button><button class="btn" id="b5Xlsx" type="button">Download Excel</button></div>
         </div>
-        <p class="muted small">Big Five (IPIP 50 items). Each score runs from 10 to 50. Levels: Low 10–23, Medium 24–36, High 37–50. Raw scores, not compared with population norms.</p>
+        <p class="muted small">4-letter type: E/I, S/N, T/F, J/P. The % shows how clear each preference is (50% = in the middle). Details are in the Excel file.</p>
         <div class="scroll" id="b5Table"></div>
         <p class="muted small" id="b5Link"></p>
       </div>
@@ -260,10 +260,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
-<script src="bigfive.js"></script>
+<script src="type4.js"></script>
 <script>
 {
-  const $ = Q.$, esc = Q.esc, L = Q.LETTERS, B5 = window.BIGFIVE;
+  const $ = Q.$, esc = Q.esc, L = Q.LETTERS, T4 = window.TYPE4;
   const STAGE = ['h-lobby', 'h-question', 'h-reveal', 'h-board', 'h-end'];
   let user = null, bank = null, byId = {}, code = null, subs = [], tick = null, busy = false, qrFor = null;
   let S = { meta: null, state: null, players: {}, answers: {}, log: {}, plan: null };
@@ -660,33 +660,39 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 
   /* ---------- personality results ---------- */
   let b5rows = [];
+  const DIMS = Object.keys(T4.dims);
+  const dimHead = d => T4.dims[d][0] + ' / ' + T4.dims[d][1];
   function loadB5() {
     $('#b5Table').innerHTML = '<div class="spin"></div>';
     $('#b5Link').textContent = 'Test link for the team: ' + new URL('test.html', location.href).href;
     Q.db.ref('bigfive').once('value').then(s => {
       const v = s.val() || {};
-      b5rows = Object.keys(v).map(uid => Object.assign({ uid }, v[uid])).filter(r => r.scores).sort((a, b) => (b.at || 0) - (a.at || 0));
+      b5rows = Object.keys(v).map(uid => Object.assign({ uid }, v[uid])).filter(r => r.kind === 'type4' && r.raw).sort((a, b) => (b.at || 0) - (a.at || 0));
       $('#b5Count').textContent = '(' + b5rows.length + ')';
-      const F = Object.keys(B5.factors);
-      $('#b5Table').innerHTML = b5rows.length ? '<table><thead><tr><th>Name</th><th>Date</th>' + F.map(f => '<th>' + esc(B5.factors[f].replace(' (intellect)', '').replace('Emotional stability', 'Stability')) + '</th>').join('') + '</tr></thead><tbody>' +
-        b5rows.map(r => '<tr><td><b>' + esc(r.name) + '</b></td><td class="small" style="white-space:nowrap">' + esc(fmtDate(r.at)) + '</td>' + F.map(f => {
-          const raw = r.scores[f];
-          return '<td><span class="mini"><span class="bar"><i style="width:' + B5.pct(raw) + '%"></i></span>' + raw + ' · ' + B5.level(raw) + '</span></td>';
-        }).join('') + '</tr>').join('') + '</tbody></table>' : '<p class="empty">No results yet.</p>';
+      $('#b5Table').innerHTML = b5rows.length ? '<table><thead><tr><th>Name</th><th>Date</th><th>Type</th>' + DIMS.map(d => '<th>' + dimHead(d) + '</th>').join('') + '<th>In short</th></tr></thead><tbody>' +
+        b5rows.map(r => '<tr><td><b>' + esc(r.name) + '</b></td><td class="small" style="white-space:nowrap">' + esc(fmtDate(r.at)) + '</td><td><span class="pill">' + esc(r.type) + '</span></td>' +
+          DIMS.map(d => '<td class="num">' + esc(T4.label(d, r.raw[d], r.pct[d])) + '</td>').join('') +
+          '<td class="small">' + esc(T4.about[r.type] || 'Balanced on one or more letters.') + '</td></tr>').join('') + '</tbody></table>' : '<p class="empty">No results yet.</p>';
     }).catch(() => { $('#b5Table').innerHTML = '<p class="empty">Could not load results. Check you are signed in as admin.</p>'; });
   }
   $('#b5Reload').addEventListener('click', loadB5);
   $('#b5Xlsx').addEventListener('click', () => {
-    const F = Object.keys(B5.factors), names = F.map(f => B5.factors[f]);
-    const main = [['Name', 'Date', ...names, ...names.map(n => n + ' level')]];
-    b5rows.forEach(r => main.push([r.name, fmtDate(r.at), ...F.map(f => r.scores[f]), ...F.map(f => B5.level(r.scores[f]))]));
-    const items = [['Name', 'Date', ...B5.items.map((it, i) => (i + 1) + '. ' + it[0])]];
-    b5rows.forEach(r => items.push([r.name, fmtDate(r.at), ...(r.items || [])]));
-    const about = [['Big Five personality test (IPIP 50-item markers, public domain)'], [''], ['Scores run from 10 to 50 for each trait.'], ['Levels: Low 10–23, Medium 24–36, High 37–50.'],
-      ['These are raw scores, not compared with population norms.'], ['Answers: 1 = very inaccurate ... 5 = very accurate. Reverse-keyed items are flipped before scoring.']];
+    const main = [['Name', 'Date', 'Type', 'In short', ...DIMS.map(dimHead)]];
+    b5rows.forEach(r => main.push([r.name, fmtDate(r.at), r.type, T4.about[r.type] || 'Balanced on one or more letters.', ...DIMS.map(d => T4.label(d, r.raw[d], r.pct[d]))]));
+    const word = ['Left (very)', 'Left (a bit)', 'In between', 'Right (a bit)', 'Right (very)'];
+    const items = [['Name', 'Date', ...T4.items.map((it, i) => { const [l, r] = T4.sides(i); return (i + 1) + '. ' + l + '  |  ' + r; })]];
+    b5rows.forEach(r => items.push([r.name, fmtDate(r.at), ...(r.answers || []).map(v => word[v - 1] || '')]));
+    const about = [['4-letter personality type'], [''],
+      ['E / I: Extravert (energy from people) or Introvert (energy from quiet time).'],
+      ['S / N: Sensing (facts and details) or Intuition (ideas and the big picture).'],
+      ['T / F: Thinking (logic and fairness) or Feeling (people and harmony).'],
+      ['J / P: Judging (plans and order) or Perceiving (flexible and open).'], [''],
+      ['The % shows how clear each preference is: 50% = in the middle, 100% = very clear.'],
+      ['X in a type means the person is exactly in the middle on that letter.'],
+      ['32 original either/or items, 8 per letter pair. For team insight, not for hiring decisions.']];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, sheet(main, [26, 20, 14, 14, 16, 18, 18, 12, 12, 12, 12, 12]), 'Big Five');
-    XLSX.utils.book_append_sheet(wb, sheet(items, [26, 20, ...B5.items.map(() => 14)]), 'Item answers');
+    XLSX.utils.book_append_sheet(wb, sheet(main, [26, 20, 8, 42, 12, 12, 12, 12]), 'Types');
+    XLSX.utils.book_append_sheet(wb, sheet(items, [26, 20, ...T4.items.map(() => 22)]), 'Answers');
     XLSX.utils.book_append_sheet(wb, sheet(about, [90]), 'About');
     XLSX.writeFile(wb, 'ROEYA-personality-results-' + day() + '.xlsx');
   });

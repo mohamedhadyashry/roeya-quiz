@@ -4,7 +4,7 @@ A live quiz and a personality test for the ROEYA medical team.
 
 - **Player page:** `index.html`. Trainees scan the QR code, write their name and answer on their phone.
 - **Presenter page:** `host.html`. You sign in with Google, show the QR code, run the questions, see live results and download Excel.
-- **Personality test:** `test.html`. Big Five (IPIP 50 items, public domain). Results go only to the admin and download as Excel.
+- **Personality test:** `test.html`. A 4-letter type (E/I, S/N, T/F, J/P) from 32 quick either/or choices. Results go only to the admin and download as Excel.
 
 ## Run a quiz
 
