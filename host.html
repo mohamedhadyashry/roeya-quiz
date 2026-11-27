@@ -81,6 +81,13 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .stage table td,.stage table th{border-color:#22356a}
 .stage .btn.ghost{color:#fff;border-color:#3a4f86}
 .kbd{font-size:13px;color:#a9b6d6}
+.qgrid.pic{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:stretch}
+@media(max-width:900px){.qgrid.pic{grid-template-columns:minmax(0,1fr)}}
+.picbox{background:#fff;border-radius:18px;padding:16px;display:flex;align-items:center;justify-content:center;height:min(46vh,440px)}
+@media(max-height:820px){.timer{width:88px;height:88px}.timer .s{font-size:30px}.qbig{margin:4px 0 16px}.stagewrap{padding-top:14px}.foot{margin-top:14px}}
+.picbox img{width:100%;height:100%;object-fit:contain;display:block}
+.qgrid.pic .tiles{grid-template-columns:minmax(0,1fr)}
+.qgrid.pic .tile{min-height:0;padding:14px 18px}
 </style>
 </head>
 <body>
@@ -140,6 +147,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
         <h2>Start a live quiz</h2>
         <p class="muted" id="bankInfo"></p>
         <div class="field"><label for="qTitle">Title on screen</label><input class="input" id="qTitle" maxlength="60"></div>
+        <div class="field"><label for="qSet">Questions</label>
+          <select class="input" id="qSet">
+            <option value="all">All questions</option>
+            <option value="main">Technical questions only</option>
+            <option value="pics">Picture round only</option>
+          </select></div>
         <div class="field"><label for="qTime">Time per question</label>
           <select class="input" id="qTime">
             <option value="0">Set times (20–30 seconds)</option>
@@ -202,7 +215,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
       <div class="timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2d5c" stroke-width="9"/><circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="#5fb3ff" stroke-width="9" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><span class="s" id="tSecs"></span></div>
     </div>
     <p class="qbig" id="qBig"></p>
-    <div class="tiles" id="qTiles"></div>
+    <div class="qgrid" id="qGrid"><div class="picbox" id="qPic" hidden><img id="qImg" alt="Accessory photo"></div><div class="tiles" id="qTiles"></div></div>
     <div class="foot">
       <span class="answered"><span id="aCount">0</span> / <span id="aTotal">0</span> answered</span>
       <label class="chk" style="margin:0"><input type="checkbox" id="liveBars"> Show answers live</label>
@@ -213,7 +226,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
   <section id="h-reveal" data-screen hidden>
     <div class="qtop"><span class="qmeta" id="rMeta"></span><span class="answered" id="rStat"></span></div>
     <p class="qbig" id="rBig"></p>
-    <div class="tiles" id="rTiles"></div>
+    <div class="qgrid" id="rGrid"><div class="picbox" id="rPic" hidden><img id="rImg" alt="Accessory photo"></div><div class="tiles" id="rTiles"></div></div>
     <div class="explain" id="rExplain"></div>
     <div class="foot">
       <button class="btn ghost" id="endBtn2" type="button">End quiz</button>
@@ -370,7 +383,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
       let c = null;
       for (let i = 0; i < 6 && !c; i++) { const t = genCode(); const s = await Q.db.ref('sessions/' + t + '/meta').once('value'); if (!s.exists()) c = t; }
       if (!c) throw new Error('no free code');
-      let ids = bank.map(q => q.id);
+      const set = $('#qSet').value;
+      let ids = bank.filter(q => set === 'all' || (set === 'pics') === (q.topic === 'Pictures')).map(q => q.id);
       if ($('#qShuffle').checked) for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
       const tsel = +$('#qTime').value;
       const durs = ids.map(id => tsel || byId[id].t || 20);
@@ -451,10 +465,18 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     }).join('');
   }
 
+  function setPic(p, q) {
+    const img = q && q.img;
+    $('#' + p + 'Grid').classList.toggle('pic', !!img);
+    $('#' + p + 'Pic').hidden = !img;
+    const el = $('#' + p + 'Img');
+    if (img && el.dataset.id !== q.id) { el.src = img; el.dataset.id = q.id; }
+  }
   function renderQuestion() {
     const st = S.state;
     $('#qMeta').textContent = 'Question ' + (st.q + 1) + ' of ' + st.total + ' · ' + (st.topic || '');
     $('#qBig').textContent = st.text || '';
+    setPic('q', current());
     $('#qTiles').innerHTML = tilesHtml(st.options || [], counts(st.qk), { showCounts: $('#liveBars').checked });
     $('#aCount').textContent = Object.keys(ansFor(st.qk)).length;
     $('#aTotal').textContent = nPlayers();
@@ -490,6 +512,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     $('#rMeta').textContent = 'Question ' + (st.q + 1) + ' of ' + st.total + ' · ' + (st.topic || '');
     $('#rStat').textContent = ok + ' of ' + nPlayers() + ' correct';
     $('#rBig').textContent = st.text || '';
+    setPic('r', current());
     $('#rTiles').innerHTML = tilesHtml(st.options || [], c, { showCounts: true, correct: st.correct });
     $('#rExplain').innerHTML = '<b>Answer ' + L[st.correct] + '.</b> ' + esc(st.explain || '');
     const last = st.q + 1 >= st.total;
@@ -519,7 +542,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     if (!q) { busy = false; return; }
     Q.db.ref('sessions/' + code + '/state').set({
       phase: 'question', q: i, qk: 'q' + i, total: S.plan.ids.length,
-      text: q.q, options: q.o, topic: q.topic, dur: S.plan.durs[i], startedAt: Q.TS()
+      text: q.q, options: q.o, topic: q.topic, dur: S.plan.durs[i], img: q.imgS || null, startedAt: Q.TS()
     }).finally(() => { busy = false; });
   }
   function next() {
@@ -599,14 +622,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     sc.list.forEach(p => qks.forEach(qk => {
       const q = qOf(qk), lg = log[qk], a = answers[qk] && answers[qk][p.uid];
       const okA = a && a.c === lg.correct;
-      ans.push([p.name, qn(qk), q.topic, q.q, a ? L[a.c] + '. ' + q.o[a.c] : '', L[lg.correct] + '. ' + q.o[lg.correct], a ? (okA ? 'Correct' : 'Wrong') : 'No answer',
+      ans.push([p.name, qn(qk), q.topic, q.q + (q.pic ? ' [picture]' : ''), a ? L[a.c] + '. ' + q.o[a.c] : '', L[lg.correct] + '. ' + q.o[lg.correct], a ? (okA ? 'Correct' : 'Wrong') : 'No answer',
         a ? +((a.t - lg.startedAt) / 1000).toFixed(1) : '', okA ? Q.points(a.t - lg.startedAt, lg.dur) : 0]);
     }));
 
     const qs = [['Q#', 'Topic', 'Question', 'A', 'B', 'C', 'D', 'Correct', 'Answered', '% correct', 'Explanation']];
     qks.forEach(qk => {
       const q = qOf(qk), all = Object.values(answers[qk] || {}), ok = all.filter(a => a.c === log[qk].correct).length;
-      qs.push([qn(qk), q.topic, q.q, q.o[0], q.o[1], q.o[2], q.o[3], L[log[qk].correct], all.length, all.length ? Math.round(100 * ok / all.length) : '', q.x || '']);
+      qs.push([qn(qk), q.topic, q.q + (q.pic ? ' [picture]' : ''), q.o[0], q.o[1], q.o[2], q.o[3], L[log[qk].correct], all.length, all.length ? Math.round(100 * ok / all.length) : '', q.x || '']);
     });
 
     const wb = XLSX.utils.book_new();
