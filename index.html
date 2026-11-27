@@ -169,6 +169,15 @@
       if (mine != null) { showSent(mine); return; }
       showQuestion(); return;
     }
+    if ((ph === 'reveal' || ph === 'board') && state.hidden) {
+      const m = $('#resMark');
+      m.className = 'mark ' + (mine == null ? 'none' : 'ok');
+      m.textContent = mine == null ? '–' : '✓';
+      $('#resTitle').textContent = mine == null ? 'No answer' : 'Answer saved';
+      $('#resText').textContent = 'Results at the end.';
+      $('#resScore').innerHTML = '';
+      Q.show('s-res'); return;
+    }
     if (ph === 'reveal' || ph === 'board') {
       const ok = mine != null && mine === state.correct;
       const m = $('#resMark');

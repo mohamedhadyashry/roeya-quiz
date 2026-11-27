@@ -81,6 +81,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .stage table td,.stage table th{border-color:#22356a}
 .stage .btn.ghost{color:#fff;border-color:#3a4f86}
 .kbd{font-size:13px;color:#a9b6d6}
+.tiles .phonehint{grid-column:1/-1}
+.phonehint{display:grid;place-items:center;min-height:220px;height:100%;border:3px dashed #3a4f86;border-radius:18px;font-size:clamp(24px,2.6vw,36px);font-weight:800;color:#cfe1f6;text-align:center;padding:20px}
 .qgrid.pic{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:stretch}
 @media(max-width:900px){.qgrid.pic{grid-template-columns:minmax(0,1fr)}}
 .picbox{background:#fff;border-radius:18px;padding:16px;display:flex;align-items:center;justify-content:center;height:min(46vh,440px)}
@@ -162,6 +164,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
             <option value="45">45 seconds</option>
           </select></div>
         <label class="chk"><input type="checkbox" id="qShuffle"> Shuffle question order</label>
+        <label class="chk"><input type="checkbox" id="qChoices" checked> Show the choices on the big screen</label>
+        <label class="chk"><input type="checkbox" id="qReveal" checked> Show the correct answer after each question</label>
         <button class="btn wide" id="createBtn" type="button">Start new quiz</button>
         <p class="err" id="createErr"></p>
       </div>
@@ -390,7 +394,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
       const durs = ids.map(id => tsel || byId[id].t || 20);
       const title = $('#qTitle').value.trim() || Q.cfg.title || 'ROEYA Technical Quiz';
       await Q.db.ref('sessions/' + c).set({
-        meta: { title, createdAt: Q.TS(), open: true, total: ids.length },
+        meta: { title, createdAt: Q.TS(), open: true, total: ids.length, showChoices: $('#qChoices').checked, reveal: $('#qReveal').checked },
         plan: { ids, durs },
         state: { phase: 'lobby', total: ids.length }
       });
@@ -472,12 +476,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     const el = $('#' + p + 'Img');
     if (img && el.dataset.id !== q.id) { el.src = img; el.dataset.id = q.id; }
   }
+  const showChoices = () => !S.meta || S.meta.showChoices !== false;
+  const revealOn = () => !S.meta || S.meta.reveal !== false;
   function renderQuestion() {
     const st = S.state;
     $('#qMeta').textContent = 'Question ' + (st.q + 1) + ' of ' + st.total + ' · ' + (st.topic || '');
     $('#qBig').textContent = st.text || '';
     setPic('q', current());
-    $('#qTiles').innerHTML = tilesHtml(st.options || [], counts(st.qk), { showCounts: $('#liveBars').checked });
+    $('#qTiles').innerHTML = showChoices() ? tilesHtml(st.options || [], counts(st.qk), { showCounts: revealOn() && $('#liveBars').checked }) : '<div class="phonehint">Answer on your phone</div>';
+    $('#liveBars').parentNode.hidden = !revealOn() || !showChoices();
+    $('#revealBtn').textContent = revealOn() ? 'Show answer' : 'Close answers';
     $('#aCount').textContent = Object.keys(ansFor(st.qk)).length;
     $('#aTotal').textContent = nPlayers();
     show('h-question'); onTick();
@@ -501,22 +509,32 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     const entry = { id: q.id, startedAt: st.startedAt || Q.now(), dur: st.dur, correct: q.c };
     const log = Object.assign({}, S.log, { [st.qk]: entry });
     const sc = Q.scores(S.players, S.answers, log);
-    Q.db.ref('sessions/' + code).update({
-      ['log/' + st.qk]: entry, 'state/phase': 'reveal', 'state/correct': q.c, 'state/explain': q.x || '', 'state/scores': sc.map
-    }).finally(() => { busy = false; });
+    const upd = revealOn()
+      ? { ['log/' + st.qk]: entry, 'state/phase': 'reveal', 'state/correct': q.c, 'state/explain': q.x || '', 'state/scores': sc.map }
+      : { ['log/' + st.qk]: entry, 'state/phase': 'reveal', 'state/hidden': true };
+    Q.db.ref('sessions/' + code).update(upd).finally(() => { busy = false; });
   }
   $('#revealBtn').addEventListener('click', reveal);
 
   function renderReveal() {
-    const st = S.state, c = counts(st.qk), n = c.reduce((a, b) => a + b, 0), ok = c[st.correct] || 0;
+    const st = S.state, c = counts(st.qk), n = c.reduce((a, b) => a + b, 0), open = revealOn();
     $('#rMeta').textContent = 'Question ' + (st.q + 1) + ' of ' + st.total + ' · ' + (st.topic || '');
-    $('#rStat').textContent = ok + ' of ' + nPlayers() + ' correct';
     $('#rBig').textContent = st.text || '';
     setPic('r', current());
-    $('#rTiles').innerHTML = tilesHtml(st.options || [], c, { showCounts: true, correct: st.correct });
-    $('#rExplain').innerHTML = '<b>Answer ' + L[st.correct] + '.</b> ' + esc(st.explain || '');
+    if (open) {
+      $('#rStat').textContent = (c[st.correct] || 0) + ' of ' + nPlayers() + ' correct';
+      $('#rTiles').innerHTML = tilesHtml(st.options || [], c, { showCounts: true, correct: st.correct });
+      $('#rExplain').innerHTML = '<b>Answer ' + L[st.correct] + '.</b> ' + esc(st.explain || '');
+    } else {
+      $('#rStat').textContent = 'Answers closed · ' + n + ' of ' + nPlayers() + ' answered';
+      $('#rTiles').innerHTML = showChoices() ? tilesHtml(st.options || [], c, { showCounts: false }) : '<div class="phonehint">Answers closed</div>';
+      $('#rExplain').innerHTML = '';
+    }
+    $('#rExplain').hidden = !open;
+    $('#boardBtn').hidden = !open;
     const last = st.q + 1 >= st.total;
     $('#skipBoardBtn').textContent = last ? 'Finish quiz' : 'Next question';
+    $('#skipBoardBtn').className = open ? 'btn ghost' : 'btn';
     show('h-reveal');
   }
 
@@ -576,7 +594,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     if (e.target.closest('input,select,textarea')) return;
     if (![' ', 'Enter', 'ArrowRight'].includes(e.key)) return;
     const vis = STAGE.find(id => !$('#' + id).hidden);
-    const btn = { 'h-lobby': '#startBtn', 'h-question': '#revealBtn', 'h-reveal': '#boardBtn', 'h-board': '#nextBtn' }[vis];
+    const btn = { 'h-lobby': '#startBtn', 'h-question': '#revealBtn', 'h-reveal': $('#boardBtn').hidden ? '#skipBoardBtn' : '#boardBtn', 'h-board': '#nextBtn' }[vis];
     if (btn && !$(btn).disabled) { e.preventDefault(); $(btn).click(); }
   });
   $('#fsBtn').addEventListener('click', () => {
